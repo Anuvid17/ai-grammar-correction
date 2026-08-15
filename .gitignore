@@ -1,0 +1,70 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+.venv/
+env/
+ENV/
+
+# Raw and Processed Datasets
+data/
+
+# Model Weight Binaries (Downloaded dynamically via HF / MODEL_PATH in cloud production)
+models/grammar-t5/*.safetensors
+models/grammar-t5/*.bin
+
+# Environment variables / secrets
+.env
+.env.*
+!.env.example
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Python tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+*.temp
+
+# Training artifacts / checkpoints
+checkpoints/
+runs/
+wandb/
+models/grammar-t5/checkpoint-*
+
+# Hugging Face cache
+.cache/
+huggingface_cache/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Local frontend environment
+frontend/.env
+frontend/.env.local
+
+# Keep example environment file
+!frontend/.env.example
+
+# Local generated results
+results/tmp/
