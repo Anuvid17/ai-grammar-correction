@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 
@@ -50,25 +51,27 @@ JFLEG_DATASET = (
 
 # MODELS
 
-import os
-
 BASE_MODEL_NAME = (
     "google/flan-t5-base"
+)
+
+HF_MODEL_ID = (
+    "anuvid/ai-grammar-correction-model"
 )
 
 MODEL_NAME = BASE_MODEL_NAME
 
 LOCAL_MODEL_PATH = MODEL_DIR / "grammar-t5"
 
-# Allow setting MODEL_PATH via env var (e.g., Hugging Face model ID or cloud path)
-ENV_MODEL_PATH = os.environ.get("MODEL_PATH")
+# Support MODEL_ID or MODEL_PATH environment variables for cloud production
+ENV_MODEL_PATH = os.environ.get("MODEL_ID") or os.environ.get("MODEL_PATH")
 
 if ENV_MODEL_PATH:
     FINETUNED_MODEL_NAME = ENV_MODEL_PATH
 elif LOCAL_MODEL_PATH.exists() and (LOCAL_MODEL_PATH / "config.json").exists():
-    FINETUNED_MODEL_NAME = LOCAL_MODEL_PATH
+    FINETUNED_MODEL_NAME = str(LOCAL_MODEL_PATH)
 else:
-    FINETUNED_MODEL_NAME = BASE_MODEL_NAME
+    FINETUNED_MODEL_NAME = HF_MODEL_ID
 
 
 # TOKENIZATION
