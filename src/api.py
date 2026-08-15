@@ -38,6 +38,7 @@ app.add_middleware(
 )
 
 
+# Load fine-tuned FLAN-T5 model on startup
 corrector = GrammarCorrector()
 
 
@@ -61,9 +62,10 @@ def root():
 
 @app.get("/health")
 def health():
+    is_loaded = corrector is not None and hasattr(corrector, "model") and corrector.model is not None
     return {
-        "status": "healthy",
-        "model_loaded": True
+        "status": "healthy" if is_loaded else "unhealthy",
+        "model_loaded": is_loaded
     }
 
 
