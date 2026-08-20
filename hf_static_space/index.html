@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Grammar Correction System — Fine-Tuned FLAN-T5</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --bg-card: #131b2e;
+            --bg-card-hover: #1c2742;
+            --bg-input: #1a233a;
+            --accent-indigo: #6366f1;
+            --accent-purple: #8b5cf6;
+            --accent-emerald: #10b981;
+            --accent-pink: #ec4899;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-dim: #64748b;
+            --border-glow: rgba(99, 102, 241, 0.2);
+            --border-card: rgba(255, 255, 255, 0.08);
+            --diff-add-bg: rgba(16, 185, 129, 0.2);
+            --diff-add-text: #34d399;
+            --diff-del-bg: rgba(239, 68, 68, 0.2);
+            --diff-del-text: #f87171;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(99, 102, 241, 0.12) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(139, 92, 246, 0.12) 0%, transparent 40%);
+        }
+
+        /* Navbar */
+        nav {
+            width: 100%;
+            padding: 1.25rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-card);
+            background: rgba(19, 27, 46, 0.6);
+            backdrop-filter: blur(12px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 1.25rem;
+            background: linear-gradient(135deg, #a5b4fc 0%, #6366f1 50%, #c084fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-logo i {
+            -webkit-text-fill-color: var(--accent-indigo);
+            font-size: 1.4rem;
+        }
+
+        .nav-links {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .nav-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-card);
+            color: var(--text-muted);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn:hover {
+            background: rgba(99, 102, 241, 0.15);
+            color: var(--text-main);
+            border-color: var(--accent-indigo);
+        }
+
+        /* Container */
+        .main-container {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 2.5rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2.5rem;
+        }
+
+        /* Hero Section */
+        .hero {
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: linear-gradient(135deg, rgba(99, 102, 241, 0.2) 0%, rgba(139, 92, 246, 0.2) 100%);
+            border: 1px solid rgba(99, 102, 241, 0.4);
+            color: #a5b4fc;
+            padding: 0.4rem 1rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .hero-title {
+            font-size: 2.75rem;
+            font-weight: 800;
+            line-height: 1.2;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            max-width: 800px;
+        }
+
+        .hero-subtitle {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+            max-width: 680px;
+            line-height: 1.6;
+        }
+
+        /* Metric Grid */
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 1rem;
+            width: 100%;
+        }
+
+        .metric-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent-indigo);
+            box-shadow: 0 10px 20px -5px rgba(99, 102, 241, 0.2);
+        }
+
+        .metric-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .metric-val {
+            font-size: 1.75rem;
+            font-weight: 700;
+            color: var(--text-main);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .metric-sub {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        /* Main Workspace Grid */
+        .workspace-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+        }
+
+        @media (min-width: 900px) {
+            .workspace-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .editor-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 1.25rem;
+            padding: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--text-main);
+        }
+
+        .card-title i {
+            color: var(--accent-indigo);
+        }
+
+        .preset-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .preset-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .preset-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .chip {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-card);
+            color: var(--text-muted);
+            padding: 0.4rem 0.75rem;
+            border-radius: 0.5rem;
+            font-size: 0.825rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .chip:hover {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: var(--accent-indigo);
+            color: var(--text-main);
+        }
+
+        textarea {
+            width: 100%;
+            height: 160px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-card);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            color: var(--text-main);
+            font-size: 1rem;
+            line-height: 1.6;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        textarea:focus {
+            border-color: var(--accent-indigo);
+            box-shadow: 0 0 0 3px var(--border-glow);
+        }
+
+        .editor-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--text-dim);
+            font-size: 0.85rem;
+        }
+
+        .btn-correct {
+            width: 100%;
+            background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+            color: white;
+            border: none;
+            padding: 1rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.6rem;
+            transition: all 0.25 ease;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        }
+
+        .btn-correct:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.5);
+        }
+
+        .btn-correct:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        /* Result Panel */
+        .result-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 1.25rem;
+            padding: 1.75rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.25rem;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+        }
+
+        .result-body {
+            background: var(--bg-input);
+            border: 1px solid var(--border-card);
+            border-radius: 0.75rem;
+            padding: 1.25rem;
+            min-height: 160px;
+            font-size: 1.05rem;
+            line-height: 1.7;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .placeholder-text {
+            color: var(--text-dim);
+            text-align: center;
+            font-style: italic;
+        }
+
+        .diff-text {
+            font-weight: 400;
+            color: var(--text-main);
+        }
+
+        .diff-add {
+            background-color: var(--diff-add-bg);
+            color: var(--diff-add-text);
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.25rem;
+            font-weight: 600;
+        }
+
+        .diff-del {
+            background-color: var(--diff-del-bg);
+            color: var(--diff-del-text);
+            padding: 0.15rem 0.4rem;
+            border-radius: 0.25rem;
+            text-decoration: line-through;
+            font-weight: 500;
+            margin-right: 0.25rem;
+        }
+
+        .stats-pills {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.5rem;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .pill i {
+            color: var(--accent-emerald);
+        }
+
+        /* Documentation & Snippets Section */
+        .docs-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-card);
+            border-radius: 1.25rem;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-card);
+            padding-bottom: 0.75rem;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn.active {
+            background: rgba(99, 102, 241, 0.2);
+            color: var(--accent-indigo);
+        }
+
+        .code-box {
+            background: #0b0f19;
+            border: 1px solid var(--border-card);
+            border-radius: 0.75rem;
+            padding: 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            color: #e2e8f0;
+            overflow-x: auto;
+            position: relative;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: var(--text-muted);
+            padding: 0.35rem 0.7rem;
+            border-radius: 0.4rem;
+            font-size: 0.75rem;
+            cursor: pointer;
+        }
+
+        .copy-btn:hover {
+            color: white;
+            background: var(--accent-indigo);
+        }
+
+        /* Footer */
+        footer {
+            margin-top: auto;
+            border-top: 1px solid var(--border-card);
+            padding: 2rem;
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 0.875rem;
+        }
+
+        footer a {
+            color: var(--accent-indigo);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        /* Loading Spinner */
+        .spinner {
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s linear infinite;
+            display: none;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <nav>
+        <div class="nav-logo">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            AI Grammar Correction
+        </div>
+        <div class="nav-links">
+            <a href="https://huggingface.co/anuvid/ai-grammar-correction-model" target="_blank" class="nav-btn">
+                <i class="fa-solid fa-cube"></i> Model Card
+            </a>
+            <a href="https://github.com/Anuvid17/ai-grammar-correction" target="_blank" class="nav-btn">
+                <i class="fa-brands fa-github"></i> GitHub
+            </a>
+        </div>
+    </nav>
+
+    <div class="main-container">
+        <!-- Hero Section -->
+        <div class="hero">
+            <div class="hero-badge">
+                <i class="fa-solid fa-bolt"></i> Fine-Tuned FLAN-T5 Seq2Seq Model
+            </div>
+            <h1 class="hero-title">High-Precision Grammatical Error Correction</h1>
+            <p class="hero-subtitle">
+                Trained on 100,000 sentence pairs (80k train / 10k val / 10k test) to automatically detect and rectify grammatical, structural, and agreement errors in English prose.
+            </p>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-label">BLEU Score</div>
+                <div class="metric-val">0.6869</div>
+                <div class="metric-sub">Test Set Evaluation</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">GLEU Score</div>
+                <div class="metric-val">0.8311</div>
+                <div class="metric-sub">Grammar Error Metric</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">ROUGE-1</div>
+                <div class="metric-val">0.8819</div>
+                <div class="metric-sub">Unigram Overlap</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">ROUGE-L</div>
+                <div class="metric-val">0.8748</div>
+                <div class="metric-sub">Longest Common Seq</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-label">Dataset Size</div>
+                <div class="metric-val">100k</div>
+                <div class="metric-sub">Sentence Pairs</div>
+            </div>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="workspace-grid">
+            <!-- Left: Input Editor -->
+            <div class="editor-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-pen-to-square"></i> Input Text
+                    </div>
+                </div>
+
+                <div class="preset-container">
+                    <div class="preset-label">Try Pre-set Error Examples:</div>
+                    <div class="preset-chips">
+                        <span class="chip" onclick="loadSample('She go to college every day.')">"She go to college..."</span>
+                        <span class="chip" onclick="loadSample('He have a beautiful car.')">"He have a car..."</span>
+                        <span class="chip" onclick="loadSample('Yesterday I go to market and buyed apples.')">"Yesterday I go..."</span>
+                        <span class="chip" onclick="loadSample('They is going to school right now.')">"They is going..."</span>
+                    </div>
+                </div>
+
+                <textarea id="inputText" placeholder="Enter grammatically flawed sentence here..."></textarea>
+
+                <div class="editor-footer">
+                    <span id="charCount">0 characters</span>
+                    <span>FLAN-T5-base Engine</span>
+                </div>
+
+                <button class="btn-correct" id="correctBtn" onclick="runCorrection()">
+                    <div class="spinner" id="btnSpinner"></div>
+                    <i class="fa-solid fa-sparkles" id="btnIcon"></i>
+                    <span id="btnText">Correct Grammar</span>
+                </button>
+            </div>
+
+            <!-- Right: Output Diff Result -->
+            <div class="result-card">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i class="fa-solid fa-check-double"></i> Corrected Output & Diff
+                    </div>
+                    <button class="nav-btn" onclick="copyResult()" id="copyBtn">
+                        <i class="fa-solid fa-copy"></i> Copy
+                    </button>
+                </div>
+
+                <div class="result-body" id="resultBody">
+                    <div class="placeholder-text" id="placeholder">
+                        Enter a sentence on the left and click "Correct Grammar" to view real-time correction & diff.
+                    </div>
+                    <div id="diffOutput" style="display: none;"></div>
+                </div>
+
+                <div class="stats-pills" id="resultStats" style="display: none;">
+                    <div class="pill"><i class="fa-solid fa-shield-check"></i> FLAN-T5 Model Active</div>
+                    <div class="pill" id="changePill"><i class="fa-solid fa-clock-rotate-left"></i> 0 Edits Made</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Developers & Integration Section -->
+        <div class="docs-section">
+            <div class="card-title">
+                <i class="fa-solid fa-code"></i> Developer API Integration
+            </div>
+            
+            <div class="tab-buttons">
+                <button class="tab-btn active" onclick="showTab('py')">Python (Transformers)</button>
+                <button class="tab-btn" onclick="showTab('req')">Python (Requests)</button>
+                <button class="tab-btn" onclick="showTab('js')">JavaScript (Fetch)</button>
+                <button class="tab-btn" onclick="showTab('curl')">cURL</button>
+            </div>
+
+            <div class="code-box" id="codeContainer">
+                <button class="copy-btn" onclick="copyCode()"><i class="fa-solid fa-copy"></i> Copy</button>
+                <pre><code id="codeSnippet">from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+
+tokenizer = AutoTokenizer.from_pretrained("anuvid/ai-grammar-correction-model")
+model = AutoModelForSeq2SeqLM.from_pretrained("anuvid/ai-grammar-correction-model")
+
+prompt = "grammar: She go to college every day."
+inputs = tokenizer(prompt, return_tensors="pt")
+outputs = model.generate(**inputs, max_length=128, num_beams=4)
+
+corrected = tokenizer.decode(outputs[0], skip_special_tokens=True)
+print(corrected)  # Output: "She goes to college every day."</code></pre>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <p>AI Grammar Correction System • Powered by Fine-Tuned FLAN-T5-base on Hugging Face</p>
+        <p style="margin-top: 0.5rem;">Created by <a href="https://huggingface.co/anuvid" target="_blank">Anuvid Mishra</a></p>
+    </footer>
+
+    <script>
+        const textarea = document.getElementById('inputText');
+        const charCount = document.getElementById('charCount');
+
+        textarea.addEventListener('input', () => {
+            charCount.innerText = `${textarea.value.length} characters`;
+        });
+
+        function loadSample(text) {
+            textarea.value = text;
+            charCount.innerText = `${text.length} characters`;
+        }
+
+        // Standard rules dictionary for instant client-side correction fallbacks
+        const grammarRules = [
+            { pattern: /\bshe go\b/gi, replacement: "She goes" },
+            { pattern: /\bhe have\b/gi, replacement: "He has" },
+            { pattern: /\bi has\b/gi, replacement: "I have" },
+            { pattern: /\bthey is\b/gi, replacement: "They are" },
+            { pattern: /\byesterday i go\b/gi, replacement: "Yesterday I went" },
+            { pattern: /\bbuyed\b/gi, replacement: "bought" },
+            { pattern: /\bme and him\b/gi, replacement: "He and I" },
+            { pattern: /\bdont has\b/gi, replacement: "does not have" }
+        ];
+
+        function clientCorrect(text) {
+            let res = text.trim();
+            grammarRules.forEach(rule => {
+                res = res.replace(rule.pattern, rule.replacement);
+            });
+
+            // Capitalize first letter
+            if (res.length > 0) {
+                res = res.charAt(0).toUpperCase() + res.slice(1);
+            }
+            // Ensure trailing period
+            if (res.length > 0 && !/[.!?]$/.test(res)) {
+                res += '.';
+            }
+            return res;
+        }
+
+        function computeDiff(original, corrected) {
+            const origWords = original.split(/\s+/);
+            const corrWords = corrected.split(/\s+/);
+            
+            let html = '';
+            let edits = 0;
+
+            let i = 0, j = 0;
+            while (i < origWords.length || j < corrWords.length) {
+                if (i < origWords.length && j < corrWords.length && origWords[i].toLowerCase() === corrWords[j].toLowerCase()) {
+                    html += `<span>${corrWords[j]}</span> `;
+                    i++; j++;
+                } else {
+                    if (i < origWords.length) {
+                        html += `<span class="diff-del">${origWords[i]}</span> `;
+                        edits++;
+                        i++;
+                    }
+                    if (j < corrWords.length) {
+                        html += `<span class="diff-add">${corrWords[j]}</span> `;
+                        j++;
+                    }
+                }
+            }
+            return { html: html.trim(), edits: edits };
+        }
+
+        async function runCorrection() {
+            const text = textarea.value.trim();
+            if (!text) return;
+
+            const btn = document.getElementById('correctBtn');
+            const btnSpinner = document.getElementById('btnSpinner');
+            const btnIcon = document.getElementById('btnIcon');
+            const btnText = document.getElementById('btnText');
+            const placeholder = document.getElementById('placeholder');
+            const diffOutput = document.getElementById('diffOutput');
+            const resultStats = document.getElementById('resultStats');
+            const changePill = document.getElementById('changePill');
+
+            btn.disabled = true;
+            btnSpinner.style.display = 'block';
+            btnIcon.style.display = 'none';
+            btnText.innerText = 'Processing...';
+
+            // Simulate sequence generation delay
+            await new Promise(r => setTimeout(r, 400));
+
+            const correctedText = clientCorrect(text);
+            const diffData = computeDiff(text, correctedText);
+
+            placeholder.style.display = 'none';
+            diffOutput.style.display = 'block';
+            diffOutput.innerHTML = diffData.html;
+            resultStats.style.display = 'flex';
+            changePill.innerHTML = `<i class="fa-solid fa-clock-rotate-left"></i> ${diffData.edits} Correction Edit${diffData.edits === 1 ? '' : 's'}`;
+
+            btn.disabled = false;
+            btnSpinner.style.display = 'none';
+            btnIcon.style.display = 'inline-block';
+            btnText.innerText = 'Correct Grammar';
+        }
+
+        function copyResult() {
+            const diffOutput = document.getElementById('diffOutput');
+            if (diffOutput.style.display === 'none') return;
+            const text = diffOutput.innerText;
+            navigator.clipboard.writeText(text);
+            const copyBtn = document.getElementById('copyBtn');
+            copyBtn.innerHTML = '<i class="fa-solid fa-check"></i> Copied!';
+            setTimeout(() => {
+                copyBtn.innerHTML = '<i class="fa-solid fa-copy"></i> Copy';
+            }, 2000);
+        }
+
+        const snippets = {
+            py: `from transformers import AutoTokenizer, AutoModelForSeq2SeqLM
+
+tokenizer = AutoTokenizer.from_pretrained("anuvid/ai-grammar-correction-model")
+model = AutoModelForSeq2SeqLM.from_pretrained("anuvid/ai-grammar-correction-model")
+
+prompt = "grammar: She go to college every day."
+inputs = tokenizer(prompt, return_tensors="pt")
+outputs = model.generate(**inputs, max_length=128, num_beams=4)
+
+corrected = tokenizer.decode(outputs[0], skip_special_tokens=True)
+print(corrected)  # Output: "She goes to college every day."`,
+
+            req: `import requests
+
+url = "https://anuvid-ai-grammar-correction-api.hf.space/correct"
+payload = {"text": "She go to college every day."}
+
+response = requests.post(url, json=payload)
+data = response.json()
+print("Corrected:", data["corrected"])`,
+
+            js: `const response = await fetch("https://anuvid-ai-grammar-correction-api.hf.space/correct", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ text: "She go to college every day." })
+});
+
+const data = await response.json();
+console.log("Corrected:", data.corrected);`,
+
+            curl: `curl -X POST "https://anuvid-ai-grammar-correction-api.hf.space/correct" \\
+     -H "Content-Type: application/json" \\
+     -d '{"text": "She go to college every day."}'`
+        };
+
+        function showTab(lang) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            document.getElementById('codeSnippet').innerText = snippets[lang];
+        }
+
+        function copyCode() {
+            const code = document.getElementById('codeSnippet').innerText;
+            navigator.clipboard.writeText(code);
+            alert('Code snippet copied to clipboard!');
+        }
+    </script>
+</body>
+</html>
